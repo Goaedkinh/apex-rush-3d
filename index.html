@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>APEX RUSH 3D</title>
+<style>
+  :root {
+    --neon: #00e5ff;
+    --neon2: #ff2d78;
+    --gold: #ffd166;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05060a; font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; }
+  #app { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 30; pointer-events: auto; }
+  .hidden { display: none !important; }
+
+  /* ---------- MENU ---------- */
+  #menu {
+    background: radial-gradient(ellipse at 50% 30%, rgba(0,229,255,.14), transparent 60%),
+                linear-gradient(180deg, rgba(5,6,10,.55), rgba(5,6,10,.92));
+    backdrop-filter: blur(6px);
+  }
+  .title {
+    font-size: clamp(44px, 9vw, 96px); font-weight: 900; font-style: italic; letter-spacing: 2px;
+    background: linear-gradient(180deg, #fff 20%, var(--neon) 60%, #0077ff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 24px rgba(0,229,255,.55)); text-align: center; line-height: .95;
+  }
+  .subtitle { color: #9fb4c7; font-size: clamp(12px, 2.5vw, 16px); letter-spacing: 6px; text-transform: uppercase; margin-top: 10px; }
+  .menu-card {
+    margin-top: 34px; padding: 22px 26px; border-radius: 18px; text-align: center;
+    background: rgba(10,14,22,.72); border: 1px solid rgba(0,229,255,.35);
+    box-shadow: 0 0 40px rgba(0,229,255,.15), inset 0 0 24px rgba(0,229,255,.05);
+  }
+  .menu-card h3 { color: var(--neon); font-size: 13px; letter-spacing: 3px; margin-bottom: 14px; text-transform: uppercase; }
+  .swatches { display: flex; gap: 12px; justify-content: center; margin-bottom: 20px; }
+  .swatch { width: 42px; height: 42px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); cursor: pointer; transition: .15s; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  .swatch.sel { border-color: #fff; transform: scale(1.18); box-shadow: 0 0 18px currentColor; }
+  .btn {
+    display: inline-block; border: none; cursor: pointer; border-radius: 12px;
+    font-weight: 900; font-style: italic; letter-spacing: 3px; text-transform: uppercase;
+    padding: 16px 54px; font-size: 20px; color: #04121a;
+    background: linear-gradient(180deg, #7df9ff, var(--neon));
+    box-shadow: 0 0 30px rgba(0,229,255,.55), 0 6px 0 #0093a8;
+    transition: transform .1s;
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 0 30px rgba(0,229,255,.55), 0 2px 0 #0093a8; }
+  .hint { margin-top: 18px; color: #6b7f92; font-size: 12px; letter-spacing: 1px; line-height: 1.7; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+  #topBar { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 16px; }
+  .panel {
+    background: rgba(8,12,20,.66); border: 1px solid rgba(0,229,255,.35); border-radius: 12px;
+    padding: 8px 14px; color: #dff6ff; backdrop-filter: blur(4px);
+    box-shadow: 0 0 18px rgba(0,229,255,.12);
+  }
+  .panel .lbl { font-size: 10px; letter-spacing: 2px; color: var(--neon); text-transform: uppercase; }
+  .panel .val { font-size: 22px; font-weight: 900; font-style: italic; }
+  #posVal .val { color: var(--gold); }
+  #lapVal .val small { font-size: 13px; color: #8fa6ba; }
+  #timeVal .val { font-size: 17px; font-family: ui-monospace, monospace; font-style: normal; }
+
+  #speedo { position: absolute; right: 16px; bottom: max(120px, calc(env(safe-area-inset-bottom) + 110px)); text-align: right; }
+  #speedNum {
+    font-size: clamp(52px, 12vw, 84px); font-weight: 900; font-style: italic; line-height: 1; color: #fff;
+    text-shadow: 0 0 26px rgba(0,229,255,.8); font-variant-numeric: tabular-nums;
+  }
+  #speedUnit { font-size: 14px; letter-spacing: 4px; color: var(--neon); font-weight: 700; }
+  #rpmBar { width: 150px; height: 8px; background: rgba(255,255,255,.12); border-radius: 6px; margin: 8px 0 0 auto; overflow: hidden; }
+  #rpmFill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--neon), var(--gold), var(--neon2)); border-radius: 6px; transition: width .06s linear; }
+
+  #minimap { position: absolute; left: 16px; bottom: max(120px, calc(env(safe-area-inset-bottom) + 110px)); width: 130px; height: 130px;
+    background: rgba(8,12,20,.6); border: 1px solid rgba(0,229,255,.35); border-radius: 50%; box-shadow: 0 0 18px rgba(0,229,255,.15); }
+
+  #wrongWay { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: 900; font-style: italic;
+    color: var(--neon2); text-shadow: 0 0 20px rgba(255,45,120,.9); letter-spacing: 4px; animation: blink .4s infinite alternate; }
+  @keyframes blink { from { opacity: .25; } to { opacity: 1; } }
+
+  /* ---------- TOUCH CONTROLS ---------- */
+  #controls { position: fixed; inset: 0; z-index: 25; pointer-events: none; }
+  .pad { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); pointer-events: auto; display: flex; gap: 14px; }
+  #steerPad { left: 16px; }
+  #pedalPad { right: 16px; flex-direction: column; }
+  .ctl {
+    width: 78px; height: 78px; border-radius: 50%; border: 2px solid rgba(0,229,255,.55);
+    background: rgba(8,14,24,.55); color: #cff8ff; font-size: 30px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px);
+    box-shadow: 0 0 20px rgba(0,229,255,.2); touch-action: none;
+  }
+  .ctl:active, .ctl.on { background: rgba(0,229,255,.35); box-shadow: 0 0 30px rgba(0,229,255,.6); }
+  .ctl.pedal-gas { border-color: rgba(80,255,140,.6); color: #8dffb8; font-size: 15px; letter-spacing: 1px; }
+  .ctl.pedal-brake { border-color: rgba(255,80,110,.6); color: #ff9db1; font-size: 15px; letter-spacing: 1px; height: 64px; width: 64px; }
+  .ctl.small { width: 64px; height: 64px; font-size: 22px; }
+
+  /* ---------- COUNTDOWN / FINISH ---------- */
+  #countdown { z-index: 40; background: rgba(0,0,0,.25); }
+  #cdText { font-size: clamp(110px, 30vw, 220px); font-weight: 900; font-style: italic; color: #fff;
+    text-shadow: 0 0 60px var(--neon), 0 0 120px var(--neon); }
+  #finish { background: rgba(4,6,12,.88); backdrop-filter: blur(8px); }
+  #finishTitle { font-size: clamp(40px, 8vw, 80px); font-weight: 900; font-style: italic; color: var(--gold);
+    text-shadow: 0 0 40px rgba(255,209,102,.7); letter-spacing: 3px; }
+  #finishStats { margin-top: 24px; color: #cfe6f5; font-size: 17px; line-height: 2.2; text-align: center; font-family: ui-monospace, monospace; }
+  #finishStats b { color: var(--neon); }
+  .row { display: flex; gap: 16px; margin-top: 30px; }
+
+  #pauseBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); pointer-events: auto;
+    background: rgba(8,12,20,.66); border: 1px solid rgba(0,229,255,.35); color: var(--neon); border-radius: 10px;
+    font-size: 12px; letter-spacing: 2px; padding: 8px 16px; font-weight: 700; }
+</style>
+</head>
+<body>
+<canvas id="app"></canvas>
+
+<!-- MENU -->
+<div id="menu" class="screen">
+  <div class="title">APEX<br>RUSH 3D</div>
+  <div class="subtitle">Real &middot; Time &middot; Racing</div>
+  <div class="menu-card">
+    <h3>Select your machine</h3>
+    <div class="swatches" id="swatches"></div>
+    <button class="btn" id="startBtn">Start Race</button>
+    <div class="hint">Steer: &#9664; &#9654; or A/D &nbsp;&middot;&nbsp; Gas: &#9650; / W &nbsp;&middot;&nbsp; Brake: &#9660; / S<br>Drift with handbrake: Space / Shift</div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="topBar">
+    <div class="panel" id="posVal"><div class="lbl">Position</div><div class="val">1<small>st</small></div></div>
+    <div class="panel" id="lapVal"><div class="lbl">Lap</div><div class="val">1<small>/3</small></div></div>
+    <div class="panel" id="timeVal"><div class="lbl">Time</div><div class="val">0:00.00</div></div>
+    <button id="pauseBtn">II</button>
+  </div>
+  <div id="wrongWay" class="hidden">WRONG WAY!</div>
+  <div id="speedo">
+    <div id="speedNum">0</div>
+    <div id="speedUnit">KM/H</div>
+    <div id="rpmBar"><div id="rpmFill"></div></div>
+  </div>
+  <canvas id="minimap" width="260" height="260"></canvas>
+</div>
+
+<!-- TOUCH CONTROLS -->
+<div id="controls" class="hidden">
+  <div class="pad" id="steerPad">
+    <div class="ctl" id="btnLeft">&#9664;</div>
+    <div class="ctl" id="btnRight">&#9654;</div>
+  </div>
+  <div class="pad" id="pedalPad">
+    <div class="ctl pedal-gas" id="btnGas">GAS</div>
+    <div class="ctl pedal-brake" id="btnBrake">BRAKE</div>
+    <div class="ctl small" id="btnDrift">DR</div>
+  </div>
+</div>
+
+<!-- COUNTDOWN -->
+<div id="countdown" class="screen hidden"><div id="cdText">3</div></div>
+
+<!-- FINISH -->
+<div id="finish" class="screen hidden">
+  <div id="finishTitle">FINISH!</div>
+  <div id="finishStats"></div>
+  <div class="row">
+    <button class="btn" id="againBtn">Race Again</button>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

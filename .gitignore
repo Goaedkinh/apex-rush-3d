@@ -1,0 +1,17 @@
+node_modules/
+dist/
+*.log
+gradle-threads.txt
+.DS_Store
+
+# Android / Gradle generated files
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-android/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+
+# Editor / OS files
+.vscode/
+.idea/

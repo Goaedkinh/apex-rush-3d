@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">APEX Rush</string>
+    <string name="title_activity_main">APEX Rush</string>
+    <string name="package_name">com.apex.rush</string>
+    <string name="custom_url_scheme">com.apex.rush</string>
+</resources>

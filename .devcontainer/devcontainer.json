@@ -1,0 +1,10 @@
+{
+  "name": "APEX RUSH 3D",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "postCreateCommand": "npm ci && npm run build",
+  "customizations": {
+    "vscode": {
+      "extensions": []
+    }
+  }
+}
