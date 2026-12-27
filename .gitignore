@@ -15,3 +15,8 @@ android/local.properties
 # Editor / OS files
 .vscode/
 .idea/
+
+# Release / source download artifacts
+apex-rush-3d-web.zip
+*.apk
+assets/source/

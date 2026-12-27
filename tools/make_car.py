@@ -49,6 +49,7 @@ mat_rim = make_mat("Rim", (0.75, 0.76, 0.78), metallic=1.0, rough=0.18)
 mat_trim = make_mat("Trim", (0.03, 0.03, 0.035), metallic=0.7, rough=0.4)
 mat_head = make_mat("Headlight", (1, 1, 1), rough=0.1, emit=(0.85, 0.95, 1.0), emit_strength=6.0)
 mat_tail = make_mat("Taillight", (0.4, 0, 0), rough=0.2, emit=(1.0, 0.02, 0.05), emit_strength=8.0)
+mat_nitro = make_mat("Nitro", (0.05, 0.2, 1.0), rough=0.2, emit=(0.1, 0.4, 1.0), emit_strength=9.0)
 
 
 def add_cube(name, loc, scale, mat, bevel=0.06, segs=3):
@@ -144,17 +145,53 @@ add_cube("MirrorR", (0.72, -1.02, 0.92), (0.10, 0.14, 0.06), mat_paint, bevel=0.
 add_cyl("ExhaustL", (-2.18, 0.35, 0.36), 0.07, 0.14, mat_rim, rot=(0, math.pi / 2, 0), verts=20)
 add_cyl("ExhaustR", (-2.18, -0.35, 0.36), 0.07, 0.14, mat_rim, rot=(0, math.pi / 2, 0), verts=20)
 
+# Nitro flames are separate emissive meshes; the game hides them until nitro is used.
+for name, y in (("NitroFlameL", 0.35), ("NitroFlameR", -0.35)):
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=20, radius1=0.13, radius2=0.0, depth=0.65,
+        location=(-2.48, y, 0.36), rotation=(0, -math.pi / 2, 0),
+    )
+    flame = bpy.context.active_object
+    flame.name = name
+    flame.data.materials.append(mat_nitro)
+
 # ---------- wheels ----------
-wheel_pos = [(1.42, 0.98, 0.42), (1.42, -0.98, 0.42), (-1.42, 0.98, 0.42), (-1.42, -0.98, 0.42)]
-for i, (x, y, z) in enumerate(wheel_pos):
+# Each wheel has a steering pivot and a spin pivot. The visible meshes keep
+# their own orientation; only the pivots are animated by Three.js. This avoids
+# the old bug where rotating loose wheel meshes changed their axle orientation.
+def add_empty(name, loc, parent=None):
+    o = bpy.data.objects.new(name, None)
+    o.empty_display_type = "PLAIN_AXES"
+    o.empty_display_size = 0.22
+    o.location = loc
+    scene.collection.objects.link(o)
+    if parent is not None:
+        o.parent = parent
+    return o
+
+
+wheel_pos = [
+    (1.42, 0.98, 0.42, "FL"),
+    (1.42, -0.98, 0.42, "FR"),
+    (-1.42, 0.98, 0.42, "RL"),
+    (-1.42, -0.98, 0.42, "RR"),
+]
+for x, y, z, label in wheel_pos:
     side = 1 if y > 0 else -1
-    tire = add_cyl(f"Tire{i}", (x, y, z), 0.42, 0.30, mat_tire, verts=28, bevel=0.05)
-    rim = add_cyl(f"Rim{i}", (x, y + side * 0.02, z), 0.27, 0.32, mat_rim, verts=20, bevel=0.02)
-    # hub cap
-    add_cyl(f"Hub{i}", (x, y + side * 0.17, z), 0.08, 0.04, mat_paint, verts=16, bevel=0.01)
+    steer = add_empty(f"WheelSteer{label}", (x, y, z))
+    steer["front"] = 1 if label.startswith("F") else 0
+    spin = add_empty(f"WheelSpin{label}", (0, 0, 0), steer)
+    spin["axle"] = "Z"
+
+    tire = add_cyl(f"Tire{label}", (0, 0, 0), 0.42, 0.30, mat_tire, verts=32, bevel=0.05)
+    tire.parent = spin
+    rim = add_cyl(f"Rim{label}", (0, side * 0.02, 0), 0.27, 0.32, mat_rim, verts=24, bevel=0.02)
+    rim.parent = spin
+    hub = add_cyl(f"Hub{label}", (0, side * 0.17, 0), 0.08, 0.04, mat_paint, verts=20, bevel=0.01)
+    hub.parent = spin
 
 # wheel arches (flattened torus-ish via scaled cylinders) — simple fender bulges
-for i, (x, y, z) in enumerate(wheel_pos):
+for i, (x, y, z, label) in enumerate(wheel_pos):
     side = 1 if y > 0 else -1
     bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.5, location=(x, y - side * 0.18, z + 0.12))
     f = bpy.context.active_object
@@ -164,17 +201,16 @@ for i, (x, y, z) in enumerate(wheel_pos):
     f.data.materials.append(mat_paint)
     bpy.ops.object.shade_smooth()
 
-# smooth shade body parts
+# smooth shade mesh parts only; empties remain as animation pivots
+bpy.ops.object.select_all(action="DESELECT")
 for o in bpy.data.objects:
     if o.type == "MESH":
-        bpy.context.view_layer.objects.active = o
         o.select_set(True)
+        bpy.context.view_layer.objects.active = o
 bpy.ops.object.shade_smooth()
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 # ---------- groundless export ----------
-# set origin to world center bottom
-bpy.ops.object.select_all(action="SELECT")
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 bpy.ops.export_scene.gltf(

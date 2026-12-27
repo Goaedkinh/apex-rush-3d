@@ -110,8 +110,9 @@ export function createTrack(scene) {
     roadGeo.setIndex(idx);
     roadGeo.computeVertexNormals();
   }
-  const road = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({
-    map: roadTex, roughness: 0.93, metalness: 0.0, side: THREE.DoubleSide,
+  const road = new THREE.Mesh(roadGeo, new THREE.MeshPhysicalMaterial({
+    map: roadTex, roughness: 0.86, metalness: 0.0, side: THREE.DoubleSide,
+    clearcoat: 0.18, clearcoatRoughness: 0.62, envMapIntensity: 0.35,
   }));
   road.receiveShadow = true;
   scene.add(road);
@@ -351,7 +352,7 @@ export function createTrack(scene) {
     leafGeo.translate(0, 3.4, 0);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e6b35, roughness: 1, flatShading: true });
-    const COUNT = 170;
+    const COUNT = 130;
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, COUNT);
     const leaves = new THREE.InstancedMesh(leafGeo, leafMat, COUNT);
     const mtx = new THREE.Matrix4();
