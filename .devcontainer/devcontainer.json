@@ -1,6 +1,11 @@
 {
   "name": "APEX RUSH 3D",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:20",
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  },
   "postCreateCommand": "npm ci && npm run build",
   "customizations": {
     "vscode": {
