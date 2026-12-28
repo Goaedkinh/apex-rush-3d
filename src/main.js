@@ -44,14 +44,16 @@ sun.shadow.camera.top = 65; sun.shadow.camera.bottom = -65;
 sun.shadow.camera.near = 10; sun.shadow.camera.far = 420;
 sun.shadow.bias = -0.00035;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x3d6038, 0.7));
+const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x3d6038, 0.7);
+scene.add(hemi);
 const fill = new THREE.DirectionalLight(0x8fc8ff, 0.35);
 fill.position.set(-80, 50, -60);
 scene.add(fill);
 
 /* gradient sky dome with sun glow and subtle high clouds */
+let skyMaterial;
 {
-  const skyMat = new THREE.ShaderMaterial({
+  skyMaterial = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: {
       top: { value: new THREE.Color(0x245fc4) },
@@ -74,7 +76,7 @@ scene.add(fill);
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyMat));
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyMaterial));
 }
 
 /* ---------------- post-processing ---------------- */
@@ -107,6 +109,7 @@ let selectedModel = 'apex';
 let selectedColor = '#e8102a';
 let selectedLaps = 3;
 let difficulty = 1;
+let lightingPreset = 'day';
 
 const shadowGeo = new THREE.PlaneGeometry(4.2, 2.5);
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });
@@ -116,6 +119,46 @@ function addCarShadow(car) {
   shadow.position.y = 0.075;
   shadow.renderOrder = 1;
   car.root.add(shadow);
+}
+
+function addCarLights(car) {
+  if (!car.isPlayer) return;
+  const target = new THREE.Object3D();
+  target.position.set(0, 0.2, 16);
+  car.root.add(target);
+  const headlight = new THREE.SpotLight(0xdff4ff, 0, 55, Math.PI / 5, 0.45, 1.2);
+  headlight.position.set(0, 0.8, 1.8);
+  headlight.target = target;
+  car.root.add(headlight);
+  car.headlight = headlight;
+  const tailLight = new THREE.PointLight(0xff1a2a, 0, 6, 2);
+  tailLight.position.set(0, 0.5, -1.8);
+  car.root.add(tailLight);
+  car.tailLight = tailLight;
+}
+
+function addNameTag(car) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(4,10,18,.82)';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = '#' + car.color.toString(16).padStart(6, '0');
+  ctx.fillRect(0, 0, 10, 64);
+  ctx.font = '900 28px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e9fbff';
+  ctx.fillText(car.name, 138, 34);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture, transparent: true, depthWrite: false, depthTest: false,
+  }));
+  sprite.position.set(0, car.modelDef.kind === 'kenney' ? 1.8 : 2.2, 0);
+  sprite.scale.set(2.8, 0.7, 1);
+  sprite.renderOrder = 20;
+  car.root.add(sprite);
+  car.nameTag = sprite;
 }
 
 function rebuildRacers() {
@@ -130,6 +173,8 @@ function rebuildRacers() {
     scene.add(c.root);
     c.placeOnGrid(c.slot);
     addCarShadow(c);
+    addCarLights(c);
+    if (!c.isPlayer) addNameTag(c);
   }
 }
 rebuildRacers();
@@ -178,6 +223,38 @@ for (const button of $('difficultyOptions').querySelectorAll('button')) {
   });
 }
 
+function applyLightingPreset(preset) {
+  lightingPreset = preset;
+  const presets = {
+    day: { sun: 0xfff2dd, sunIntensity: 3.0, hemi: 0.7, hemiSky: 0xbfe3ff, hemiGround: 0x3d6038, fill: 0.35, fog: 0xcfe4f7, exposure: 1.16, skyTop: 0x245fc4, skyMid: 0x8ec8f2, skyBot: 0xe8f4ff, headlight: 0, tail: 0.35 },
+    sunset: { sun: 0xff8a4c, sunIntensity: 2.2, hemi: 0.42, hemiSky: 0xffc0a0, hemiGround: 0x4a3040, fill: 0.25, fog: 0xd69a86, exposure: 1.05, skyTop: 0x403b82, skyMid: 0xf28c62, skyBot: 0xffd7a0, headlight: 15, tail: 0.8 },
+    night: { sun: 0x8ea8ff, sunIntensity: 0.35, hemi: 0.16, hemiSky: 0x334b88, hemiGround: 0x101828, fill: 0.12, fog: 0x101a35, exposure: 0.82, skyTop: 0x020617, skyMid: 0x101c46, skyBot: 0x283b68, headlight: 45, tail: 2.0 },
+  };
+  const p = presets[preset] || presets.day;
+  sun.color.set(p.sun); sun.intensity = p.sunIntensity;
+  hemi.color.set(p.hemiSky); hemi.groundColor.set(p.hemiGround); hemi.intensity = p.hemi;
+  fill.intensity = p.fill;
+  scene.fog.color.set(p.fog);
+  renderer.toneMappingExposure = p.exposure;
+  skyMaterial.uniforms.top.value.set(p.skyTop);
+  skyMaterial.uniforms.mid.value.set(p.skyMid);
+  skyMaterial.uniforms.bot.value.set(p.skyBot);
+  for (const car of cars) {
+    if (car.headlight) car.headlight.intensity = p.headlight;
+    if (car.tailLight) car.tailLight.intensity = p.tail;
+  }
+}
+
+const timeOptions = $('timeOptions');
+if (timeOptions) {
+  for (const button of timeOptions.querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      timeOptions.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b === button));
+      applyLightingPreset(button.dataset.time);
+    });
+  }
+}
+
 async function enterFullscreen() {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
@@ -196,24 +273,47 @@ const KEYMAP = {
   ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake',
   Space: 'drift', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyN: 'nitro',
 };
+const CONTROL_BUTTONS = {
+  left: 'btnLeft', right: 'btnRight', gas: 'btnGas', brake: 'btnBrake',
+  drift: 'btnDrift', nitro: 'btnNitro',
+};
+function setControlVisual(key, on) {
+  const el = $(CONTROL_BUTTONS[key]);
+  if (!el) return;
+  el.classList.toggle('on', on);
+  el.setAttribute('aria-pressed', String(on));
+}
+function clearInputs() {
+  for (const key of Object.keys(input)) {
+    input[key] = false;
+    setControlVisual(key, false);
+  }
+}
 window.addEventListener('keydown', (e) => {
   const k = KEYMAP[e.code];
-  if (k) { input[k] = true; e.preventDefault(); }
+  if (k) { input[k] = true; setControlVisual(k, true); e.preventDefault(); }
   if (!e.repeat && e.code === 'KeyF') enterFullscreen();
   if (!e.repeat && e.code === 'KeyR' && state === 'race') resetPlayer();
 });
 window.addEventListener('keyup', (e) => {
   const k = KEYMAP[e.code];
-  if (k) input[k] = false;
+  if (k) { input[k] = false; setControlVisual(k, false); }
 });
+window.addEventListener('blur', clearInputs);
 function bindPad(id, key) {
   const el = $(id);
-  const on = (e) => { input[key] = true; el.classList.add('on'); e.preventDefault(); };
-  const off = () => { input[key] = false; el.classList.remove('on'); };
+  const on = (e) => {
+    input[key] = true;
+    setControlVisual(key, true);
+    try { el.setPointerCapture(e.pointerId); } catch (_) { /* older browsers */ }
+    e.preventDefault();
+  };
+  const off = () => { input[key] = false; setControlVisual(key, false); };
   el.addEventListener('pointerdown', on);
   el.addEventListener('pointerup', off);
   el.addEventListener('pointerleave', off);
   el.addEventListener('pointercancel', off);
+  el.addEventListener('lostpointercapture', off);
 }
 bindPad('btnLeft', 'left'); bindPad('btnRight', 'right');
 bindPad('btnGas', 'gas'); bindPad('btnBrake', 'brake');
@@ -221,7 +321,9 @@ bindPad('btnDrift', 'drift'); bindPad('btnNitro', 'nitro');
 
 function playerControl() {
   return {
-    steer: (input.left ? -1 : 0) + (input.right ? 1 : 0),
+    // The chase camera looks along +Z. Positive heading turns toward +X,
+    // which is screen-left in this view, so convert the screen controls.
+    steer: (input.left ? 1 : 0) + (input.right ? -1 : 0),
     throttle: input.gas ? 1 : 0,
     brake: input.brake ? 1 : 0,
     handbrake: input.drift,
@@ -282,6 +384,7 @@ const hud = {
   lap: document.querySelector('#lapVal .val'),
   time: document.querySelector('#timeVal .val'),
   wrong: $('wrongWay'), nitro: $('nitroFill'), nitroState: $('nitroState'),
+  leaderboard: $('leaderboardRows'),
 };
 const mm = $('minimap').getContext('2d');
 const mmScale = 240 / Math.max(track.map.maxX - track.map.minX, track.map.maxZ - track.map.minZ);
@@ -358,6 +461,7 @@ let cdTimer = 0, cdStep = -1;
 let finishDelay = -1;
 let menuAngle = 0;
 let wasNitro = false;
+let leaderboardTimer = 0;
 
 function resetRace() {
   raceTime = 0; finishDelay = -1; paused = false;
@@ -369,6 +473,7 @@ function startCountdown() {
   Sound.start();
   enterFullscreen();
   rebuildRacers();
+  applyLightingPreset(lightingPreset);
   resetRace();
   state = 'countdown';
   $('menu').classList.add('hidden');
@@ -422,6 +527,7 @@ $('countdown').addEventListener('click', () => {
   $('countdown').classList.add('hidden');
 });
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearInputs();
   if (document.hidden && state === 'race' && !paused) $('pauseBtn').click();
 });
 
@@ -524,6 +630,17 @@ function tick() {
     if (player.nitroActive && !wasNitro) Sound.beep(130, 0.22);
     wasNitro = player.nitroActive;
     drawMinimap();
+    leaderboardTimer -= dt;
+    if (leaderboardTimer <= 0) {
+      leaderboardTimer = 0.25;
+      const ordered = [...cars].sort((a, b) => b.progress - a.progress);
+      hud.leaderboard.innerHTML = ordered.map((car, index) => `
+        <div class="leader-row${car.isPlayer ? ' me' : ''}">
+          <span class="leader-pos">${index + 1}</span>
+          <span class="leader-dot" style="background:#${car.color.toString(16).padStart(6, '0')}"></span>
+          <span>${car.name}</span>
+        </div>`).join('');
+    }
     Sound.update(player.gearRpm, input.gas ? 1 : 0, player.nitroActive);
   } else {
     $('nitroVignette').classList.remove('active');
@@ -539,6 +656,7 @@ window.addEventListener('resize', () => {
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
+applyLightingPreset(lightingPreset);
 $('loading').classList.add('hidden');
 console.info(`APEX RUSH 3D ready: ${library.length} cars, ${sceneryCount} CC0 scenery models`);
 tick();

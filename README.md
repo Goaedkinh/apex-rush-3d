@@ -11,6 +11,9 @@ A 3D arcade car-racing game built with Three.js, Vite, Blender, and Capacitor. R
 - Garage lobby with paint, car, lap-count, and difficulty selection
 - Fullscreen/landscape controls and mobile touch controls
 - Improved PBR paint, lighting, shadows, sky, bloom, and color grading
+- Day, sunset, and night lighting presets with player headlights and taillights
+- AI name tags and a live competitor leaderboard
+- Standard left/right steering calibration and animated, pointer-captured buttons
 - Arcade acceleration, braking/reverse, drifting, off-track drag, barrier collisions, and car collisions
 
 ## Play in a browser

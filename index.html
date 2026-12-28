@@ -70,6 +70,12 @@
   #posVal .val { color: var(--gold); }
   #lapVal .val small { font-size: 13px; color: #8fa6ba; }
   #timeVal .val { font-size: 16px; font-family: ui-monospace, monospace; font-style: normal; }
+  #leaderboard { position: absolute; left: 16px; top: 88px; width: 178px; padding: 10px; }
+  #leaderboard .lbl { margin-bottom: 7px; }
+  .leader-row { display: flex; align-items: center; gap: 7px; color: #b8d2df; font-size: 11px; line-height: 1.8; }
+  .leader-row.me { color: #fff; }
+  .leader-pos { width: 14px; color: var(--gold); font-weight: 900; }
+  .leader-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
   #pauseBtn, #hudFullscreen { pointer-events: auto; background: rgba(8,12,20,.7); border: 1px solid var(--line); color: var(--neon); border-radius: 9px; font-size: 11px; letter-spacing: 1px; padding: 8px 11px; font-weight: 800; cursor: pointer; }
   #speedo { position: absolute; right: 18px; bottom: max(116px, calc(env(safe-area-inset-bottom) + 105px)); text-align: right; }
   #speedNum { font-size: clamp(48px, 10vw, 78px); font-weight: 900; font-style: italic; line-height: 1; color: #fff; text-shadow: 0 0 26px rgba(0,229,255,.8); font-variant-numeric: tabular-nums; }
@@ -93,8 +99,8 @@
   .pad { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); pointer-events: auto; display: flex; gap: 12px; }
   #steerPad { left: 16px; }
   #pedalPad { right: 16px; align-items: end; }
-  .ctl { width: 72px; height: 72px; border-radius: 50%; border: 2px solid rgba(0,229,255,.55); background: rgba(8,14,24,.62); color: #cff8ff; font-size: 27px; font-weight: 900; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px); box-shadow: 0 0 20px rgba(0,229,255,.2); touch-action: none; }
-  .ctl:active, .ctl.on { background: rgba(0,229,255,.35); box-shadow: 0 0 30px rgba(0,229,255,.6); }
+  .ctl { width: 72px; height: 72px; border-radius: 50%; border: 2px solid rgba(0,229,255,.55); background: rgba(8,14,24,.62); color: #cff8ff; font-family: inherit; font-size: 27px; font-weight: 900; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px); box-shadow: 0 0 20px rgba(0,229,255,.2), inset 0 2px 4px rgba(255,255,255,.08); touch-action: none; cursor: pointer; transition: transform .08s, background .08s, box-shadow .08s; }
+  .ctl:active, .ctl.on { transform: scale(.91); background: rgba(0,229,255,.35); box-shadow: 0 0 30px rgba(0,229,255,.6), inset 0 3px 8px rgba(0,0,0,.35); }
   .ctl.pedal-gas { border-color: rgba(80,255,140,.6); color: #8dffb8; font-size: 14px; }
   .ctl.pedal-brake { border-color: rgba(255,80,110,.6); color: #ff9db1; font-size: 12px; width: 62px; height: 62px; }
   .ctl.small { width: 58px; height: 58px; font-size: 16px; }
@@ -121,6 +127,7 @@
     .lobby-badge { display: none; }
     .lobby-shell { max-height: 92dvh; }
     #minimap { width: 96px; height: 96px; }
+    #leaderboard { display: none; }
     #speedo { bottom: 150px; }
     #nitroPanel { bottom: 105px; }
   }
@@ -165,6 +172,14 @@
             <button data-difficulty="1.08">ELITE</button>
           </div>
         </div>
+        <div class="setup-group">
+          <label>Lighting</label>
+          <div class="segmented" id="timeOptions">
+            <button data-time="day" class="sel">DAY</button>
+            <button data-time="sunset">SUNSET</button>
+            <button data-time="night">NIGHT</button>
+          </div>
+        </div>
         <div class="track-card">
           <div class="track-name">APEX CIRCUIT</div>
           <div class="track-meta">800 m circuit · 5 racers · CC0 nature scenery</div>
@@ -186,6 +201,7 @@
     <button id="hudFullscreen" title="Fullscreen">⛶</button>
     <button id="pauseBtn" title="Pause">II</button>
   </div>
+  <div class="panel" id="leaderboard"><div class="lbl">Competitors</div><div id="leaderboardRows"></div></div>
   <div id="wrongWay" class="hidden">WRONG WAY!</div>
   <div id="speedo">
     <div id="speedNum">0</div>
@@ -203,14 +219,14 @@
 <!-- TOUCH CONTROLS -->
 <div id="controls" class="hidden">
   <div class="pad" id="steerPad">
-    <div class="ctl" id="btnLeft">&#9664;</div>
-    <div class="ctl" id="btnRight">&#9654;</div>
+    <button type="button" class="ctl" id="btnLeft" aria-label="Steer left" aria-pressed="false">&#9664;</button>
+    <button type="button" class="ctl" id="btnRight" aria-label="Steer right" aria-pressed="false">&#9654;</button>
   </div>
   <div class="pad" id="pedalPad">
-    <div class="ctl pedal-gas" id="btnGas">GAS</div>
-    <div class="ctl pedal-brake" id="btnBrake">BRK</div>
-    <div class="ctl small" id="btnDrift">DR</div>
-    <div class="ctl small nitro" id="btnNitro">N2O</div>
+    <button type="button" class="ctl pedal-gas" id="btnGas" aria-label="Accelerate" aria-pressed="false">GAS</button>
+    <button type="button" class="ctl pedal-brake" id="btnBrake" aria-label="Brake" aria-pressed="false">BRK</button>
+    <button type="button" class="ctl small" id="btnDrift" aria-label="Drift" aria-pressed="false">DR</button>
+    <button type="button" class="ctl small nitro" id="btnNitro" aria-label="Nitro" aria-pressed="false">N2O</button>
   </div>
 </div>
 
